@@ -1,0 +1,303 @@
+openapi: 3.0.3
+info:
+  title: ESI Exata Headless Commerce API
+  version: 0.1.0
+  description: API REST para e-commerce híbrido (B2C/B2B), Pix e cartão, sem variações de produto, integrado ao Bling.
+servers:
+  - url: https://api.example.com
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [customer, org_admin, admin] }
+    Org:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        cnpj: { type: string }
+        price_list: { type: string, nullable: true }
+    Product:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sku: { type: string }
+        description: { type: string }
+        price: { type: number, format: float }
+        stock: { type: integer }
+        image_url: { type: string }
+        active: { type: boolean }
+        category_id: { type: string, nullable: true }
+    Category:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        parent_id: { type: string, nullable: true }
+    Cart:
+      type: object
+      properties:
+        id: { type: string }
+        user_id: { type: string, nullable: true }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_id: { type: string }
+              quantity: { type: integer }
+              price: { type: number, format: float }
+        coupon_code: { type: string, nullable: true }
+        subtotal: { type: number, format: float }
+        shipping: { type: number, format: float }
+        total: { type: number, format: float }
+    Order:
+      type: object
+      properties:
+        id: { type: string }
+        user_id: { type: string, nullable: true }
+        org_id: { type: string, nullable: true }
+        status: { type: string, enum: [pending, awaiting_payment, paid, canceled, fulfilled] }
+        total: { type: number, format: float }
+        payment_method: { type: string, enum: [pix, card] }
+        created_at: { type: string, format: date-time }
+    PaymentIntent:
+      type: object
+      properties:
+        id: { type: string }
+        order_id: { type: string }
+        method: { type: string, enum: [pix, card] }
+        status: { type: string, enum: [requires_payment_method, requires_confirmation, processing, succeeded, failed] }
+        pix_qr: { type: string, nullable: true }
+paths:
+  /auth/register:
+    post:
+      summary: Registrar usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '201': { description: Registrado }
+  /auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: { type: string }
+                  refresh_token: { type: string }
+  /auth/refresh:
+    post:
+      summary: Refresh token
+      responses:
+        '200': { description: OK }
+  /categories:
+    get:
+      summary: Listar categorias
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+  /products:
+    get:
+      summary: Listar produtos (filtros por categoria, busca)
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: page_size
+          schema: { type: integer, default: 24 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Product' }
+                  total: { type: integer }
+  /products/{id}:
+    get:
+      summary: Detalhe do produto
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+  /cart:
+    get:
+      summary: Obter carrinho atual (por cookie/JWT)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Cart' }
+    post:
+      summary: Criar/atualizar carrinho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [product_id, quantity]
+                    properties:
+                      product_id: { type: string }
+                      quantity: { type: integer }
+                coupon_code: { type: string }
+      responses:
+        '200': { description: Atualizado }
+  /checkout/quote:
+    post:
+      summary: Calcular totais e frete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [postal_code, cart_id]
+              properties:
+                cart_id: { type: string }
+                postal_code: { type: string }
+                address_line1: { type: string }
+                city: { type: string }
+                state: { type: string }
+      responses:
+        '200':
+          description: Totais calculados
+  /orders:
+    post:
+      summary: Criar pedido a partir do carrinho
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cart_id, payment_method]
+              properties:
+                cart_id: { type: string }
+                payment_method: { type: string, enum: [pix, card] }
+      responses:
+        '201':
+          description: Pedido criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+    get:
+      summary: Listar pedidos do usuário
+      responses:
+        '200': { description: OK }
+  /payments/intents:
+    post:
+      summary: Criar intent de pagamento (Pix/Card)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order_id, method]
+              properties:
+                order_id: { type: string }
+                method: { type: string, enum: [pix, card] }
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentIntent' }
+  /payments/webhook:
+    post:
+      summary: Webhook do gateway (Pix/Card)
+      responses:
+        '200': { description: OK }
+  /bling/sync:
+    post:
+      summary: Enfileirar sincronização com o Bling (produtos/pedidos)
+      responses:
+        '202': { description: Aceito }
+  /shipping/quote:
+    post:
+      summary: Cálculo de frete por CEP (Correios/Transportadora)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [postal_code, weight_kg, dimensions_cm]
+              properties:
+                postal_code: { type: string }
+                weight_kg: { type: number }
+                dimensions_cm:
+                  type: object
+                  properties:
+                    length: { type: number }
+                    width: { type: number }
+                    height: { type: number }
+      responses:
+        '200': { description: OK }

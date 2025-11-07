@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #FFFFFF;
+  --fg: #0A0A0A;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
