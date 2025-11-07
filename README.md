@@ -10,11 +10,18 @@ Starter minimalista para acelerar a criação de uma stack headless commerce hí
 
 ## Frontend
 
-```bash
-cd frontend_next
-npm install
-npm run dev
-```
+1. A partir da raiz do repositório, entre na pasta do frontend:
+
+   ```bash
+   cd frontend_next
+   ```
+
+2. Instale as dependências e suba o servidor de desenvolvimento:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
 
 - O projeto usa o diretório `app/` do Next.js, rotas estáticas e Tailwind configurado com a paleta da marca.
 - Ajuste variáveis de ambiente (`NEXT_PUBLIC_API_URL`) conforme for integrar a API.
